@@ -212,6 +212,7 @@ in
             key = "│  CPU     ";
             keyColor = p.c3;
             temp = true;
+            format = "{name~0,26} ({cores-online}){?temperature} - {temperature}{?}";
           }
           {
             type = "gpu";
@@ -327,6 +328,7 @@ in
             key = "│  CPU     ";
             keyColor = p.c2;
             temp = !pkgs.stdenv.hostPlatform.isDarwin;
+            format = "{name~0,26} ({cores-online}){?temperature} - {temperature}{?}";
           }
           (
             if pkgs.stdenv.hostPlatform.isDarwin then
