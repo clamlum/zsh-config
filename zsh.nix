@@ -27,11 +27,6 @@ in
 
       ompThemeFile = pkgs.writeText "theme.omp.json" ompThemeContent;
 
-      fastfetchWrapper = topConfig.flake.wrappers.fastfetch.wrap {
-        inherit pkgs;
-        defaultTheme = config.ompTheme;
-      };
-
       precompiledZsh = pkgs.runCommand "zsh-precompiled" { } ''
         mkdir -p "$out"
         export HOME="$TMPDIR"
@@ -89,7 +84,10 @@ in
       '';
     in
     {
-      imports = [ wlib.wrapperModules.zsh ];
+      imports = [
+        wlib.wrapperModules.zsh
+        ./aliases.nix
+      ];
 
       options = {
         ompTheme = lib.mkOption {
@@ -122,7 +120,6 @@ in
           pkgs.nh
           pkgs.rom
           pkgs.oh-my-posh
-          fastfetchWrapper
         ];
 
         constructFiles.ompTheme = {
@@ -222,51 +219,6 @@ in
             zsh-defer source ${precompiledZsh}/zsh-autosuggestions.zsh
             zsh-defer source ${precompiledZsh}/you-should-use.plugin.zsh
 
-            alias ls="lsd --group-directories-first -A"
-            alias cat="bat -p"
-            alias cd="z"
-            alias zed="zeditor"
-
-            REBUILD_SCRIPT="~/nix-config/scripts/rebuild.sh"
-
-            alias nrs="sh $REBUILD_SCRIPT -a switch"
-            alias nrt="sh $REBUILD_SCRIPT -a test"
-            alias nrbu="sh $REBUILD_SCRIPT -a build"
-            alias nrbo="sh $REBUILD_SCRIPT -a boot"
-            alias ncg="nh clean all -q"
-
-            i () {
-              if [[ $# -eq 0 ]]; then
-                nix-shell
-              else
-                nix-shell -p "$@"
-              fi
-            }
-
-            function sshkey() {
-                if [[ -n $SSH_CONNECTION ]]; then
-                    echo "Not running copy command over SSH."
-                    cat ~/.ssh/id_ed25519.pub
-                elif command -v pbcopy >/dev/null 2>&1; then
-                    cat ~/.ssh/id_ed25519.pub | pbcopy
-                    echo "Public key copied to clipboard."
-                else
-                    cat ~/.ssh/id_ed25519.pub | wl-copy
-                    echo "Public key copied to clipboard."
-                fi
-            }
-
-            function reencode() {
-                local input="$1"
-                local output="''${input:r}.mp4"
-
-                ffmpeg -i "$input" \
-                    -vf scale=1920:1080 \
-                    -c:v libsvtav1 -crf 28 -preset 6 \
-                    -c:a aac -b:a 128k \
-                    "$output"
-            }
-
             source ${precompiledZsh}/zoxide-init.zsh
 
             export POSH_SESSION_ID="''${EPOCHREALTIME}-$$"
@@ -281,54 +233,6 @@ in
               fi
             }
             precmd_functions+=(_prompt_newline)
-
-            if [[ -t 1 && "''${NO_FASTFETCH:-0}" != "1" ]]; then
-              () {
-                local _ff_theme _ff_cfg _ff_key _ff_cache _ff_cached_key="" _ff_pkgs=""${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin '' _ff_gpu="" _ff_out=""''}
-                if [[ -n "''${IN_NIX_SHELL:-}" || "$PATH" == /nix/store/* ]]; then
-                  _ff_theme="nix"
-                else
-                  _ff_theme="''${OMP_THEME:-${config.ompTheme}}"
-                fi
-                _ff_key="''${''${:-/run/current-system}:A}:''${''${:-/etc/profiles/per-user/$USER}:A}:''${''${:-$HOME/.nix-profile}:A}"
-                _ff_cache="$ZSH_CACHE_DIR/fastfetch-packages"
-                if [[ -r "$_ff_cache" ]]; then
-                  {
-                    IFS= read -r _ff_cached_key
-                    IFS= read -r _ff_pkgs
-                    ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''IFS= read -r _ff_gpu''}
-                  } < "$_ff_cache"
-                fi
-                if [[ "$_ff_cached_key" != "$_ff_key" || -z "$_ff_pkgs" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''|| -z "$_ff_gpu" ''} ]]; then
-                  ${
-                    if pkgs.stdenv.hostPlatform.isDarwin then
-                      ''
-                        _ff_out="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
-                        {
-                          IFS= read -r _ff_pkgs
-                          IFS= read -r _ff_gpu
-                        } <<< "$_ff_out"
-                        if [[ -n "$_ff_pkgs" ]]; then
-                          print -r -- "$_ff_key" >| "$_ff_cache"
-                          print -r -- "$_ff_pkgs" >> "$_ff_cache"
-                          print -r -- "$_ff_gpu" >> "$_ff_cache"
-                        fi
-                      ''
-                    else
-                      ''
-                        _ff_pkgs="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
-                        if [[ -n "$_ff_pkgs" ]]; then
-                          print -r -- "$_ff_key" >| "$_ff_cache"
-                          print -r -- "$_ff_pkgs" >> "$_ff_cache"
-                        fi
-                      ''
-                  }
-                fi
-                _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/''${_ff_theme}.json"
-                [[ -f "$_ff_cfg" ]] || _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/${config.ompTheme}.json"
-                FASTFETCH_PACKAGES="''${_ff_pkgs:-unknown}" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''FASTFETCH_GPU="''${_ff_gpu:-unknown}" ''}${pkgs.fastfetch}/bin/fastfetch -c "$_ff_cfg"
-              }
-            fi
           ''
           (lib.mkAfter ''
             zsh-defer source ${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
@@ -352,7 +256,6 @@ in
     {
       imports = [
         topConfig.flake.wrappers.zsh.install
-        topConfig.flake.wrappers.fastfetch.install
       ];
 
       config = lib.mkMerge [
@@ -362,11 +265,6 @@ in
           }
           // lib.optionalAttrs (_class == "nixos") {
             asSystemDefault = true;
-          };
-
-          wrappers.fastfetch = {
-            enable = true;
-            defaultTheme = lib.mkDefault config.wrappers.zsh.ompTheme;
           };
 
           environment.systemPackages = [
