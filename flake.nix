@@ -20,7 +20,6 @@
           inputs.flake-parts.flakeModules.modules
           inputs.nix-wrapper-modules.flakeModules.wrappers
           ./zsh.nix
-          ./nix-shell.nix
           ./fastfetch.nix
         ];
 
@@ -40,12 +39,10 @@
         flake = {
           flakeModules = {
             zsh = ./zsh.nix;
-            nix-shell = ./nix-shell.nix;
             fastfetch = ./fastfetch.nix;
             default = {
               imports = [
                 ./zsh.nix
-                ./nix-shell.nix
                 ./fastfetch.nix
               ];
             };
@@ -53,7 +50,6 @@
 
           nixosModules = {
             zsh = config.flake.modules.generic.zsh;
-            nix-shell = config.flake.modules.generic.nix-shell;
             fastfetch = config.flake.modules.generic.fastfetch;
             default = config.flake.modules.generic.zsh;
           };

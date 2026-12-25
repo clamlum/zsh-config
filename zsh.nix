@@ -87,6 +87,7 @@ in
       imports = [
         wlib.wrapperModules.zsh
         ./aliases.nix
+        ./nix-shell.nix
       ];
 
       options = {
