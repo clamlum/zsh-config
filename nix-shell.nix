@@ -1,7 +1,8 @@
 {
   zshrc.content = ''
     f () {
-      local -a COMMAND=(nix shell)
+      local -a env_prefix=()
+      local -a nix_flags=()
       local -a args=()
       local impure=0
 
@@ -14,18 +15,18 @@
       done
 
       if (( impure )); then
-        export NIXPKGS_ALLOW_UNFREE=1
-        COMMAND=(nix shell --impure)
+        env_prefix=(env NIXPKGS_ALLOW_UNFREE=1)
+        nix_flags=(--impure)
       fi
 
       if [[ ''${#args[@]} -eq 0 ]]; then
         if [[ -f flake.nix ]]; then
-          nix develop
+          "''${env_prefix[@]}" nix develop "''${nix_flags[@]}"
         else
-          nix-shell
+          "''${env_prefix[@]}" nix-shell
         fi
       else
-        "''${COMMAND[@]}" "''${args[@]/#/nixpkgs#}"
+        "''${env_prefix[@]}" nix shell "''${nix_flags[@]}" "''${args[@]/#/nixpkgs#}"
       fi
     }
   '';

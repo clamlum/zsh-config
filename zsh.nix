@@ -34,14 +34,17 @@ in
         ${pkgs.zoxide}/bin/zoxide init zsh > "$out/zoxide-init.zsh"
 
         omp_secondary="$(${pkgs.oh-my-posh}/bin/oh-my-posh print secondary --shell=zsh --eval --config ${ompThemeFile})"
+        export omp_secondary
         ${pkgs.oh-my-posh}/bin/oh-my-posh init zsh --config ${ompThemeFile} --print \
           | tail -n +2 \
-          | ${pkgs.gawk}/bin/awk -v repl="$omp_secondary" '
+          | ${pkgs.gawk}/bin/awk '
               $0 == "eval \"$($_omp_executable print secondary --shell=zsh --eval)\"" {
-                print repl
+                print ENVIRON["omp_secondary"]
+                patched = 1
                 next
               }
               { print }
+              END { if (!patched) { print "error: failed to patch omp-init.zsh" > "/dev/stderr"; exit 1 } }
             ' > "$out/omp-init.zsh"
 
         # Patch out 5 tput subprocess forks at startup in zsh-you-should-use
@@ -54,9 +57,11 @@ in
             print "YELLOW=$\047\\e[33m\047"
             print "PURPLE=$\047\\e[35m\047"
             skip = 0
+            patched = 1
             next
           }
           !skip { print }
+          END { if (!patched || skip) { print "error: failed to patch you-should-use.plugin.zsh" > "/dev/stderr"; exit 1 } }
         ' ${pkgs.zsh-you-should-use}/share/zsh/plugins/you-should-use/you-should-use.plugin.zsh \
           > "$out/you-should-use.plugin.zsh"
 
@@ -68,8 +73,9 @@ in
             skip = 1
             next
           }
-          skip && /^\} \|\| git_version=/ { skip = 0; next }
+          skip && /^\} \|\| git_version=/ { skip = 0; patched = 1; next }
           !skip { print }
+          END { if (!patched || skip) { print "error: failed to patch git.plugin.zsh" > "/dev/stderr"; exit 1 } }
         ' ${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/git/git.plugin.zsh \
           > "$out/git.plugin.zsh"
 
@@ -108,7 +114,6 @@ in
         hmSessionVariables = null;
 
         env = {
-          RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
           OMP_THEME = config.ompTheme;
           NOSYSZSHRC = "1";
         };
@@ -181,9 +186,12 @@ in
               if [[ -r "$ZSH_COMPDUMP" && -r "$_zcomp_fpath_file" && "$(<"$_zcomp_fpath_file")" == "$fpath" ]]; then
                 compinit -C -d "$ZSH_COMPDUMP"
               else
-                compinit -u -d "$ZSH_COMPDUMP"
-                print -r -- "$fpath" >| "$_zcomp_fpath_file"
-                { zcompile "$ZSH_COMPDUMP" } &!
+                compinit -d "$ZSH_COMPDUMP"
+                print -r -- "$fpath" >| "$_zcomp_fpath_file.tmp.$$" && mv -f "$_zcomp_fpath_file.tmp.$$" "$_zcomp_fpath_file"
+                {
+                  local _tmp_zwc="$ZSH_COMPDUMP.zwc.tmp.$$"
+                  zcompile "$_tmp_zwc" "$ZSH_COMPDUMP" 2>/dev/null && mv -f "$_tmp_zwc" "$ZSH_COMPDUMP.zwc" || rm -f "$_tmp_zwc"
+                } &!
               fi
 
               zstyle ':completion:*' menu select

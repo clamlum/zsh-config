@@ -211,14 +211,14 @@ in
             type = "cpu";
             key = "│  CPU     ";
             keyColor = p.c3;
-            temp = true;
+            temp = !pkgs.stdenv.hostPlatform.isDarwin;
             format = "{name~0,26} ({cores-online}){?temperature} - {temperature}{?}";
           }
           {
             type = "gpu";
             key = "│  GPU     ";
             keyColor = p.c3;
-            temp = true;
+            temp = !pkgs.stdenv.hostPlatform.isDarwin;
           }
           {
             type = "memory";
@@ -554,11 +554,12 @@ in
                     ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''IFS= read -r _ff_gpu || true''}
                   } <<< "$_ff_out"
                   if [ -n "$_ff_pkgs" ] && ${pkgs.coreutils}/bin/mkdir -p "$_ff_cache_dir" 2>/dev/null; then
+                    _ff_tmp="$_ff_cache.tmp.$$"
                     ${
                       if pkgs.stdenv.hostPlatform.isDarwin then
-                        ''printf '%s\n%s\n%s\n' "$_ff_key" "$_ff_pkgs" "$_ff_gpu" > "$_ff_cache" 2>/dev/null || true''
+                        ''printf '%s\n%s\n%s\n' "$_ff_key" "$_ff_pkgs" "$_ff_gpu" > "$_ff_tmp" 2>/dev/null && ${pkgs.coreutils}/bin/mv -f "$_ff_tmp" "$_ff_cache" 2>/dev/null || ${pkgs.coreutils}/bin/rm -f "$_ff_tmp"''
                       else
-                        ''printf '%s\n%s\n' "$_ff_key" "$_ff_pkgs" > "$_ff_cache" 2>/dev/null || true''
+                        ''printf '%s\n%s\n' "$_ff_key" "$_ff_pkgs" > "$_ff_tmp" 2>/dev/null && ${pkgs.coreutils}/bin/mv -f "$_ff_tmp" "$_ff_cache" 2>/dev/null || ${pkgs.coreutils}/bin/rm -f "$_ff_tmp"''
                     }
                   fi
                 fi
@@ -579,65 +580,72 @@ in
       ...
     }:
     let
-      fastfetchWrapper = topConfig.flake.wrappers.fastfetch.wrap {
+      defaultFastfetch = topConfig.flake.wrappers.fastfetch.wrap {
         inherit pkgs;
         defaultTheme = config.ompTheme;
       };
+      fastfetchWrapper = config.fastfetchPackage;
     in
     {
-      runtimePkgs = [
-        fastfetchWrapper
-      ];
+      options.fastfetchPackage = lib.mkOption {
+        type = lib.types.package;
+        default = defaultFastfetch;
+        description = "Wrapped fastfetch package used by zsh startup and runtimePkgs.";
+      };
 
-      zshrc.content = lib.mkOrder 1200 ''
-        if [[ -t 1 && "''${NO_FASTFETCH:-0}" != "1" ]]; then
-          () {
-            local _ff_theme _ff_cfg _ff_key _ff_cache _ff_cached_key="" _ff_pkgs=""${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin '' _ff_gpu="" _ff_out=""''}
-            if [[ -n "''${IN_NIX_SHELL:-}" || "$PATH" == /nix/store/* ]]; then
-              _ff_theme="nix"
-            else
-              _ff_theme="''${OMP_THEME:-${config.ompTheme}}"
-            fi
-            _ff_key="''${''${:-/run/current-system}:A}:''${''${:-/etc/profiles/per-user/$USER}:A}:''${''${:-$HOME/.nix-profile}:A}"
-            _ff_cache="$ZSH_CACHE_DIR/fastfetch-packages"
-            if [[ -r "$_ff_cache" ]]; then
-              {
-                IFS= read -r _ff_cached_key
-                IFS= read -r _ff_pkgs
-                ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''IFS= read -r _ff_gpu''}
-              } < "$_ff_cache"
-            fi
-            if [[ "$_ff_cached_key" != "$_ff_key" || -z "$_ff_pkgs" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''|| -z "$_ff_gpu" ''} ]]; then
-              ${
-                if pkgs.stdenv.hostPlatform.isDarwin then
-                  ''
-                    _ff_out="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
-                    {
-                      IFS= read -r _ff_pkgs
-                      IFS= read -r _ff_gpu
-                    } <<< "$_ff_out"
-                    if [[ -n "$_ff_pkgs" ]]; then
-                      print -r -- "$_ff_key" >| "$_ff_cache"
-                      print -r -- "$_ff_pkgs" >> "$_ff_cache"
-                      print -r -- "$_ff_gpu" >> "$_ff_cache"
-                    fi
-                  ''
-                else
-                  ''
-                    _ff_pkgs="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
-                    if [[ -n "$_ff_pkgs" ]]; then
-                      print -r -- "$_ff_key" >| "$_ff_cache"
-                      print -r -- "$_ff_pkgs" >> "$_ff_cache"
-                    fi
-                  ''
-              }
-            fi
-            _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/''${_ff_theme}.json"
-            [[ -f "$_ff_cfg" ]] || _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/${config.ompTheme}.json"
-            FASTFETCH_PACKAGES="''${_ff_pkgs:-unknown}" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''FASTFETCH_GPU="''${_ff_gpu:-unknown}" ''}${pkgs.fastfetch}/bin/fastfetch -c "$_ff_cfg"
-          }
-        fi
-      '';
+      config = {
+        runtimePkgs = [
+          fastfetchWrapper
+        ];
+
+        zshrc.content = lib.mkOrder 1200 ''
+          if [[ -t 1 && "''${NO_FASTFETCH:-0}" != "1" && "''${SHLVL:-1}" -le 1 && "''${TERM_PROGRAM:-}" != "vscode" && "''${ZED_TERM:-}" != "true" && "''${TERMINAL_EMULATOR:-}" != "JetBrains-JediTerm" ]]; then
+            () {
+              local _ff_theme _ff_cfg _ff_key _ff_cache _ff_tmp _ff_cached_key="" _ff_pkgs=""${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin '' _ff_gpu="" _ff_out=""''}
+              if [[ -n "''${IN_NIX_SHELL:-}" || "$PATH" == /nix/store/* ]]; then
+                _ff_theme="nix"
+              else
+                _ff_theme="''${OMP_THEME:-${config.ompTheme}}"
+              fi
+              _ff_key="''${''${:-/run/current-system}:A}:''${''${:-/etc/profiles/per-user/$USER}:A}:''${''${:-$HOME/.nix-profile}:A}"
+              _ff_cache="$ZSH_CACHE_DIR/fastfetch-packages"
+              if [[ -r "$_ff_cache" ]]; then
+                {
+                  IFS= read -r _ff_cached_key
+                  IFS= read -r _ff_pkgs
+                  ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''IFS= read -r _ff_gpu''}
+                } < "$_ff_cache"
+              fi
+              if [[ "$_ff_cached_key" != "$_ff_key" || -z "$_ff_pkgs" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''|| -z "$_ff_gpu" ''} ]]; then
+                _ff_tmp="$_ff_cache.tmp.$$"
+                ${
+                  if pkgs.stdenv.hostPlatform.isDarwin then
+                    ''
+                      _ff_out="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
+                      {
+                        IFS= read -r _ff_pkgs
+                        IFS= read -r _ff_gpu
+                      } <<< "$_ff_out"
+                      if [[ -n "$_ff_pkgs" ]]; then
+                        printf '%s\n%s\n%s\n' "$_ff_key" "$_ff_pkgs" "$_ff_gpu" >| "$_ff_tmp" && mv -f "$_ff_tmp" "$_ff_cache" || rm -f "$_ff_tmp"
+                      fi
+                    ''
+                  else
+                    ''
+                      _ff_pkgs="$(${pkgs.fastfetch}/bin/fastfetch -c "${fastfetchWrapper}/share/fastfetch/packages-only.json" --pipe --key-type none 2>/dev/null)"
+                      if [[ -n "$_ff_pkgs" ]]; then
+                        printf '%s\n%s\n' "$_ff_key" "$_ff_pkgs" >| "$_ff_tmp" && mv -f "$_ff_tmp" "$_ff_cache" || rm -f "$_ff_tmp"
+                      fi
+                    ''
+                }
+              fi
+              _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/''${_ff_theme}.json"
+              [[ -f "$_ff_cfg" ]] || _ff_cfg="${fastfetchWrapper}/share/fastfetch/themes/mini/${config.ompTheme}.json"
+              FASTFETCH_PACKAGES="''${_ff_pkgs:-unknown}" ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''FASTFETCH_GPU="''${_ff_gpu:-unknown}" ''}${pkgs.fastfetch}/bin/fastfetch -c "$_ff_cfg"
+            }
+          fi
+        '';
+      };
     };
 
   flake.modules.generic.fastfetch = {
@@ -656,5 +664,6 @@ in
       ];
 
       wrappers.fastfetch.defaultTheme = lib.mkDefault config.wrappers.zsh.ompTheme;
+      wrappers.zsh.fastfetchPackage = lib.mkDefault config.wrappers.fastfetch.wrapper;
     };
 }
