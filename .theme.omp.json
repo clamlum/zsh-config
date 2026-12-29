@@ -2,6 +2,18 @@
   "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
   "final_space": true,
   "version": 4,
+  "transient_prompt": {
+    "background": "transparent",
+    "foreground": "p:ok_bg",
+    "pre_render": false,
+    "template": "<p:user_bg,transparent>\uE0B6</><p:user_fg,p:user_bg> {{ now | date \"3:04\" }} </><p:user_bg,p:host_bg>\uE0B0</><p:host_fg,p:host_bg> {{ $parts := splitList \"/\" .PWD }}{{ if gt (len $parts) 5 }}../{{ join \"/\" (slice $parts (int (sub (len $parts) 4))) }}{{ else }}{{ .PWD }}{{ end }} </><p:host_bg,p:path_bg>\uE0B0</><p:path_fg,p:path_bg> ➜ </><p:path_bg,transparent>\uE0B0</> "
+  },
+  "secondary_prompt": {
+    "background": "transparent",
+    "foreground": "p:ok_bg",
+    "template": " <b>➜</b> ",
+    "multiline_keepprompt": true
+  },
   "palettes": {
     "template": "{{ if or .Env.IN_NIX_SHELL (hasPrefix \"/nix/store/\" .Env.PATH) }}nix{{ else }}{{ .Env.OMP_THEME | default \"blue\" }}{{ end }}",
     "list": {
@@ -162,19 +174,17 @@
         },
         {
           "type": "session",
-          "style": "powerline",
-          "powerline_symbol": "\uE0B0",
+          "style": "diamond",
           "foreground": "p:host_fg",
           "background": "p:host_bg",
-          "template": " {{ .HostName }} "
+          "template": "<p:user_bg,p:host_bg>\uE0B0</> {{ .HostName }} "
         },
         {
           "type": "path",
-          "style": "powerline",
-          "powerline_symbol": "\uE0B0",
+          "style": "diamond",
           "foreground": "p:path_fg",
           "background": "p:path_bg",
-          "template": " {{ .Path }} ",
+          "template": "<p:host_bg,p:path_bg>\uE0B0</> {{ .Path }} {{ if not (or .Env.IN_NIX_SHELL (hasPrefix \"/nix/store/\" .Env.PATH)) }}<p:path_bg,transparent>\uE0B4</>{{ end }}",
           "options": {
             "style": "agnoster_short",
             "max_depth": 4,
@@ -183,39 +193,14 @@
         },
         {
           "type": "text",
-          "style": "powerline",
-          "powerline_symbol": "\uE0B0",
+          "style": "diamond",
           "foreground": "p:nix_fg",
           "background": "p:nix_bg",
-          "template": "{{ if or .Env.IN_NIX_SHELL (hasPrefix \"/nix/store/\" .Env.PATH) }} 󱄅 {{ end }}"
+          "template": "{{ if or .Env.IN_NIX_SHELL (hasPrefix \"/nix/store/\" .Env.PATH) }}<p:path_bg,p:nix_bg>\uE0B0</> 󱄅 <p:nix_bg,transparent>\uE0B4</>{{ end }}"
         },
         {
-          "type": "status",
-          "style": "powerline",
-          "powerline_symbol": "\uE0B0",
-          "foreground": "p:ok_fg",
-          "foreground_templates": [
-            "{{ if gt .Code 0 }}p:err_fg{{ end }}"
-          ],
-          "background": "p:ok_bg",
-          "background_templates": [
-            "{{ if gt .Code 0 }}p:err_bg{{ end }}"
-          ],
-          "template": " ➜ ",
-          "options": {
-            "always_enabled": true
-          }
-        }
-      ]
-    },
-    {
-      "type": "rprompt",
-      "segments": [
-        {
           "type": "git",
-          "style": "powerline",
-          "powerline_symbol": "\uE0B2",
-          "invert_powerline": true,
+          "style": "diamond",
           "foreground": "p:git_fg",
           "foreground_templates": [
             "{{ if or .Working.Changed .Staging.Changed }}p:git_dirty_fg{{ end }}"
@@ -224,7 +209,7 @@
           "background_templates": [
             "{{ if or .Working.Changed .Staging.Changed }}p:git_dirty_bg{{ end }}"
           ],
-          "template": " git:({{ .HEAD }}){{ if or .Working.Changed .Staging.Changed }} ✗{{ end }} ",
+          "template": "{{ if or .Working.Changed .Staging.Changed }}<p:git_dirty_bg,transparent> \uE0B6</> git:({{ .HEAD }}) ✗ <p:git_dirty_bg,p:time_bg>\uE0B0</>{{ else }}<p:git_bg,transparent> \uE0B6</> git:({{ .HEAD }}) <p:git_bg,p:time_bg>\uE0B0</>{{ end }}",
           "options": {
             "branch_icon": "",
             "fetch_status": true
@@ -234,13 +219,31 @@
           "type": "executiontime",
           "style": "diamond",
           "trailing_diamond": "\uE0B4",
-          "invert_powerline": true,
           "foreground": "p:time_fg",
           "background": "p:time_bg",
-          "template": "{{ if not (.Segments.Contains \"Git\") }}<p:time_bg,transparent>\uE0B2</>{{ end }} 󱎫 {{ .FormattedMs }} ",
+          "template": "{{ if not (.Segments.Contains \"Git\") }}<p:time_bg,transparent> \uE0B6</>{{ end }} 󱎫 {{ .FormattedMs }} ",
           "options": {
             "style": "austin",
             "threshold": 0,
+            "always_enabled": true
+          }
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "status",
+          "style": "plain",
+          "foreground": "p:ok_bg",
+          "foreground_templates": [
+            "{{ if gt .Code 0 }}p:err_bg{{ end }}"
+          ],
+          "template": " <b>➜</b>",
+          "options": {
             "always_enabled": true
           }
         }
