@@ -21,6 +21,7 @@
           inputs.nix-wrapper-modules.flakeModules.wrappers
           ./zsh.nix
           ./fastfetch.nix
+          ./btop.nix
         ];
 
         systems = [
@@ -40,10 +41,12 @@
           flakeModules = {
             zsh = ./zsh.nix;
             fastfetch = ./fastfetch.nix;
+            btop = ./btop.nix;
             default = {
               imports = [
                 ./zsh.nix
                 ./fastfetch.nix
+                ./btop.nix
               ];
             };
           };
@@ -51,6 +54,7 @@
           nixosModules = {
             zsh = config.flake.modules.generic.zsh;
             fastfetch = config.flake.modules.generic.fastfetch;
+            btop = config.flake.modules.generic.btop;
             default = config.flake.modules.generic.zsh;
           };
         };
