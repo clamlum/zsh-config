@@ -73,7 +73,7 @@ in
             skip = 1
             next
           }
-          skip && /^\} \|\| git_version=/ { skip = 0; patched = 1; next }
+          skip && /^(\} \|\| )?git_version=/ { skip = 0; patched = 1; next }
           !skip { print }
           END { if (!patched || skip) { print "error: failed to patch git.plugin.zsh" > "/dev/stderr"; exit 1 } }
         ' ${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/git/git.plugin.zsh \
