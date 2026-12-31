@@ -38,7 +38,7 @@ in
         ${pkgs.oh-my-posh}/bin/oh-my-posh init zsh --config ${ompThemeFile} --print \
           | tail -n +2 \
           | ${pkgs.gawk}/bin/awk '
-              $0 == "eval \"$($_omp_executable print secondary --shell=zsh --eval)\"" {
+              /^[[:space:]]*eval "\$\(\$_omp_executable print secondary --shell=zsh --eval\)"[[:space:]]*$/ {
                 print ENVIRON["omp_secondary"]
                 patched = 1
                 next
