@@ -9,7 +9,10 @@ let
       c3 = "#B4D7FF";
       selectedFg = "#111827";
       warn = "#FFB86B";
-      err = "#E06C75";
+      err = "#F43F5E";
+      cpuStart = "#38BDF8";
+      cpuMid = "#FACC15";
+      cpuEnd = "#F43F5E";
     };
     green = {
       c1 = "#4CAF50";
@@ -17,7 +20,10 @@ let
       c3 = "#A5D6A7";
       selectedFg = "#111827";
       warn = "#FFB86B";
-      err = "#E53935";
+      err = "#EF4444";
+      cpuStart = "#34D399";
+      cpuMid = "#FACC15";
+      cpuEnd = "#F43F5E";
     };
     purple = {
       c1 = "#B76CFF";
@@ -25,7 +31,10 @@ let
       c3 = "#CDB4FF";
       selectedFg = "#111827";
       warn = "#FFB86B";
-      err = "#E06C75";
+      err = "#F43F5E";
+      cpuStart = "#A855F7";
+      cpuMid = "#FACC15";
+      cpuEnd = "#F43F5E";
     };
     yellow = {
       c1 = "#FFEA00";
@@ -33,7 +42,10 @@ let
       c3 = "#FFF59D";
       selectedFg = "#111827";
       warn = "#FFB86B";
-      err = "#E06C75";
+      err = "#EF4444";
+      cpuStart = "#38BDF8";
+      cpuMid = "#FFEA00";
+      cpuEnd = "#EF4444";
     };
     red = {
       c1 = "#FF4D4D";
@@ -41,15 +53,21 @@ let
       c3 = "#FF8A8A";
       selectedFg = "#111827";
       warn = "#FFB000";
-      err = "#CC0000";
+      err = "#FF2E4C";
+      cpuStart = "#38BDF8";
+      cpuMid = "#FB923C";
+      cpuEnd = "#FF2E4C";
     };
     jellyfin = {
       c1 = "#AA5CC3";
       c2 = "#7274CB";
       c3 = "#3A8CD4";
       selectedFg = "#FFFFFF";
-      warn = "#C48DD5";
-      err = "#E06C75";
+      warn = "#FFB86B";
+      err = "#F43F5E";
+      cpuStart = "#3A8CD4";
+      cpuMid = "#E879F9";
+      cpuEnd = "#FB923C";
     };
     nix = {
       c1 = "#77b6e1";
@@ -57,7 +75,10 @@ let
       c3 = "#B4D7FF";
       selectedFg = "#111827";
       warn = "#FFB86B";
-      err = "#E06C75";
+      err = "#F43F5E";
+      cpuStart = "#77B6E1";
+      cpuMid = "#FBBF24";
+      cpuEnd = "#F43F5E";
     };
   };
 
@@ -80,41 +101,41 @@ let
     theme[proc_box]="${p.c2}"
     theme[div_line]="#3B4258"
 
-    theme[temp_start]="${p.c3}"
-    theme[temp_mid]="${p.warn}"
-    theme[temp_end]="${p.err}"
+    theme[temp_start]="${p.tempStart}"
+    theme[temp_mid]="${p.tempMid}"
+    theme[temp_end]="${p.tempEnd}"
 
-    theme[cpu_start]="${p.c2}"
-    theme[cpu_mid]="${p.c1}"
-    theme[cpu_end]="${p.c3}"
+    theme[cpu_start]="${p.cpuStart}"
+    theme[cpu_mid]="${p.cpuMid}"
+    theme[cpu_end]="${p.cpuEnd}"
 
-    theme[free_start]="${p.c3}"
-    theme[free_mid]="${p.c1}"
-    theme[free_end]="${p.c2}"
+    theme[free_start]="${p.freeStart}"
+    theme[free_mid]="${p.freeMid}"
+    theme[free_end]="${p.freeEnd}"
 
-    theme[cached_start]="${p.c2}"
-    theme[cached_mid]="${p.c1}"
-    theme[cached_end]="${p.c3}"
+    theme[cached_start]="${p.cachedStart}"
+    theme[cached_mid]="${p.cachedMid}"
+    theme[cached_end]="${p.cachedEnd}"
 
-    theme[available_start]="${p.c1}"
-    theme[available_mid]="${p.c3}"
-    theme[available_end]="${p.c2}"
+    theme[available_start]="${p.availableStart}"
+    theme[available_mid]="${p.availableMid}"
+    theme[available_end]="${p.availableEnd}"
 
-    theme[used_start]="${p.c1}"
-    theme[used_mid]="${p.warn}"
-    theme[used_end]="${p.err}"
+    theme[used_start]="${p.usedStart}"
+    theme[used_mid]="${p.usedMid}"
+    theme[used_end]="${p.usedEnd}"
 
-    theme[download_start]="${p.c2}"
-    theme[download_mid]="${p.c1}"
-    theme[download_end]="${p.c3}"
+    theme[download_start]="${p.downloadStart}"
+    theme[download_mid]="${p.downloadMid}"
+    theme[download_end]="${p.downloadEnd}"
 
-    theme[upload_start]="${p.c3}"
-    theme[upload_mid]="${p.c2}"
-    theme[upload_end]="${p.c1}"
+    theme[upload_start]="${p.uploadStart}"
+    theme[upload_mid]="${p.uploadMid}"
+    theme[upload_end]="${p.uploadEnd}"
 
-    theme[process_start]="${p.c3}"
-    theme[process_mid]="${p.c1}"
-    theme[process_end]="${p.warn}"
+    theme[process_start]="${p.processStart}"
+    theme[process_mid]="${p.processMid}"
+    theme[process_end]="${p.processEnd}"
   '';
 in
 {
@@ -157,6 +178,13 @@ in
 
       themesDir = "${placeholder config.outputName}/share/btop/themes";
       configsDir = "${placeholder config.outputName}/share/btop/configs";
+
+      mkColorOpt =
+        default: description:
+        lib.mkOption {
+          type = lib.types.str;
+          inherit default description;
+        };
     in
     {
       imports = [ wlib.modules.default ];
@@ -203,21 +231,45 @@ in
                   type = lib.types.str;
                   description = "Tertiary hex color.";
                 };
-                selectedFg = lib.mkOption {
-                  type = lib.types.str;
-                  default = "#111827";
-                  description = "Foreground hex color for selected rows.";
-                };
-                warn = lib.mkOption {
-                  type = lib.types.str;
-                  default = "#FFB86B";
-                  description = "Warning/mid-gradient hex color.";
-                };
-                err = lib.mkOption {
-                  type = lib.types.str;
-                  default = "#E06C75";
-                  description = "Critical/end-gradient hex color.";
-                };
+                selectedFg = mkColorOpt "#111827" "Foreground hex color for selected rows.";
+                warn = mkColorOpt "#FFB86B" "Warning/mid-gradient hex color.";
+                err = mkColorOpt "#F43F5E" "Critical/end-gradient hex color.";
+
+                tempStart = mkColorOpt "#38BDF8" "Temperature gradient start hex color.";
+                tempMid = mkColorOpt "#FBBF24" "Temperature gradient mid hex color.";
+                tempEnd = mkColorOpt "#EF4444" "Temperature gradient end hex color.";
+
+                cpuStart = mkColorOpt "#38BDF8" "CPU gradient start hex color.";
+                cpuMid = mkColorOpt "#FACC15" "CPU gradient mid hex color.";
+                cpuEnd = mkColorOpt "#F43F5E" "CPU gradient end hex color.";
+
+                freeStart = mkColorOpt "#10B981" "Free memory gradient start hex color.";
+                freeMid = mkColorOpt "#4ADE80" "Free memory gradient mid hex color.";
+                freeEnd = mkColorOpt "#BEF264" "Free memory gradient end hex color.";
+
+                cachedStart = mkColorOpt "#6366F1" "Cached memory gradient start hex color.";
+                cachedMid = mkColorOpt "#A855F7" "Cached memory gradient mid hex color.";
+                cachedEnd = mkColorOpt "#F0ABFC" "Cached memory gradient end hex color.";
+
+                availableStart = mkColorOpt "#0D9488" "Available memory gradient start hex color.";
+                availableMid = mkColorOpt "#22D3EE" "Available memory gradient mid hex color.";
+                availableEnd = mkColorOpt "#BAE6FD" "Available memory gradient end hex color.";
+
+                usedStart = mkColorOpt "#FACC15" "Used memory gradient start hex color.";
+                usedMid = mkColorOpt "#FB923C" "Used memory gradient mid hex color.";
+                usedEnd = mkColorOpt "#EF4444" "Used memory gradient end hex color.";
+
+                downloadStart = mkColorOpt "#3B82F6" "Download gradient start hex color.";
+                downloadMid = mkColorOpt "#06B6D4" "Download gradient mid hex color.";
+                downloadEnd = mkColorOpt "#67E8F9" "Download gradient end hex color.";
+
+                uploadStart = mkColorOpt "#A855F7" "Upload gradient start hex color.";
+                uploadMid = mkColorOpt "#EC4899" "Upload gradient mid hex color.";
+                uploadEnd = mkColorOpt "#FB923C" "Upload gradient end hex color.";
+
+                processStart = mkColorOpt "#38BDF8" "Process gradient start hex color.";
+                processMid = mkColorOpt "#FACC15" "Process gradient mid hex color.";
+                processEnd = mkColorOpt "#F43F5E" "Process gradient end hex color.";
               };
             }
           );
